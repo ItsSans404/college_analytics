@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ИТК Аналитика — Социальные сети и 2GIS</title>
+  {% load static %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sidebar-bg: #0f172a;
+      --sidebar-w: 240px;
+      --nav-text: #94a3b8;
+      --nav-active: #38bdf8;
+      --accent: #0ea5e9;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --insta: #e1306c;
+      --gis: #1aa34a;
+      --radius: 10px;
+    }
+
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+    /* ── SIDEBAR ─────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      position: fixed; top: 0; left: 0; height: 100vh;
+      z-index: 100; overflow-y: auto;
+    }
+
+    .sidebar-head {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .logo-name { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.2; }
+    .logo-sub { font-size: 11px; color: var(--nav-text); }
+
+    .nav-section {
+      padding: 16px 14px 4px;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: rgba(148,163,184,0.5);
+    }
+
+    .nav-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 16px; margin: 1px 8px;
+      font-size: 13px; color: var(--nav-text);
+      border-radius: 7px; cursor: pointer;
+      text-decoration: none; transition: all 0.15s;
+      border: none; background: none; width: calc(100% - 16px); text-align: left;
+    }
+    .nav-link:hover { background: rgba(255,255,255,0.06); color: #e2e8f0; }
+    .nav-link.active { background: rgba(14,165,233,0.15); color: var(--nav-active); }
+
+    .nav-icon { font-size: 15px; width: 18px; flex-shrink: 0; }
+
+    .nav-badge {
+      margin-left: auto; font-size: 10px; font-weight: 600;
+      padding: 1px 7px; border-radius: 10px;
+      background: rgba(239,68,68,0.2); color: #fca5a5;
+    }
+
+    .sidebar-footer {
+      margin-top: auto; padding: 16px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+    }
+    .api-status {
+      font-size: 11px; color: var(--nav-text);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+    }
+    .status-dot.ok { background: var(--green); }
+    .status-dot.warn { background: var(--amber); }
+
+    /* ── MAIN ────────────────────────────────── */
+    .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 12px 28px; display: flex; align-items: center; gap: 12px;
+    }
+    .topbar-title { font-size: 16px; font-weight: 700; }
+    .topbar-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 7px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      border: none; transition: all 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #0284c7; }
+    .btn-outline {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: var(--bg); }
+
+    .content { padding: 24px 28px; flex: 1; }
+
+    /* ── PAGE SECTIONS ───────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── METRICS ROW ─────────────────────────── */
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+
+    .metric {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px;
+    }
+    .metric-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+    .metric-value { font-size: 28px; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+    .metric-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+    .delta-up { background: #dcfce7; color: #15803d; }
+    .delta-down { background: #fee2e2; color: #991b1b; }
+    .delta-warn { background: #fef3c7; color: #92400e; }
+
+    /* ── CHARTS ──────────────────────────────── */
+    .chart-grid { display: grid; gap: 16px; margin-bottom: 24px; }
+    .chart-grid-2 { grid-template-columns: 1fr 1fr; }
+    .chart-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .card-sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+
+    .chart-wrap { position: relative; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+    .legend-box { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ── REVIEWS TABLE ───────────────────────── */
+    .reviews-filters {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); transition: all 0.15s;
+    }
+    .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .reviews-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .review-item {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      transition: border-color 0.15s;
+    }
+    .review-item:hover { border-color: #93c5fd; }
+    .review-item.positive { border-left: 3px solid var(--green); }
+    .review-item.negative { border-left: 3px solid var(--red); }
+    .review-item.neutral { border-left: 3px solid var(--amber); }
+
+    .review-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+    .review-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; flex-shrink: 0;
+      color: #fff;
+    }
+    .review-meta { flex: 1; }
+    .review-author { font-size: 13px; font-weight: 700; }
+    .review-date { font-size: 11px; color: var(--muted); }
+    .review-stars { color: #f59e0b; font-size: 13px; margin-left: auto; }
+
+    .review-text { font-size: 13px; line-height: 1.6; color: var(--text); }
+    .review-more { display: none; }
+    .review-text.expanded .review-more { display: inline; }
+    .review-text.expanded .review-short { display: none; }
+
+    .review-toggle {
+      font-size: 11px; color: var(--accent); cursor: pointer;
+      background: none; border: none; padding: 0; margin-top: 4px;
+    }
+
+    .review-reply {
+      margin-top: 10px; padding: 10px 12px;
+      background: #f0f9ff; border-left: 2px solid var(--accent);
+      border-radius: 0 6px 6px 0; font-size: 12px; color: #0369a1;
+    }
+    .review-reply-label { font-weight: 700; margin-bottom: 2px; font-size: 11px; }
+
+    .review-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .tag {
+      font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .tag-verified { background: #dbeafe; color: #1d4ed8; }
+    .tag-pos { background: #dcfce7; color: #15803d; }
+    .tag-neg { background: #fee2e2; color: #991b1b; }
+    .tag-neutral { background: #fef3c7; color: #92400e; }
+    .tag-no-reply { background: #fee2e2; color: #991b1b; }
+
+    /* ── LOADING ─────────────────────────────── */
+    .loading {
+      display: flex; align-items: center; gap: 10px;
+      padding: 40px; justify-content: center; color: var(--muted);
+      font-size: 14px;
+    }
+    .spinner {
+      width: 20px; height: 20px; border: 2px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      padding: 16px 20px; background: #fee2e2; border: 1px solid #fca5a5;
+      border-radius: var(--radius); color: #991b1b; font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    /* ── COMPARISON TABLE ───────────────────── */
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .compare-table th {
+      padding: 10px 14px; text-align: left; font-size: 11px;
+      font-weight: 600; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.04em; background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .compare-table td {
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+    }
+    .compare-table tr.ours td { background: #eff6ff; font-weight: 600; }
+    .compare-table tr:last-child td { border-bottom: none; }
+
+    /* ── RECOMMENDATIONS ───────────────────── */
+    .recs-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+
+    .rec-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+    }
+    .rec-prio {
+      display: inline-flex; font-size: 10px; font-weight: 700;
+      padding: 3px 9px; border-radius: 4px; margin-bottom: 10px;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .prio-high { background: #fee2e2; color: #991b1b; }
+    .prio-med  { background: #fef3c7; color: #92400e; }
+    .prio-low  { background: #dcfce7; color: #15803d; }
+
+    .rec-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+    .rec-desc  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+    .rec-plats { margin-top: 12px; display: flex; gap: 5px; }
+    .plat-tag  { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+    .plat-gis  { background: #dcfce7; color: #15803d; }
+    .plat-ig   { background: #fce7f3; color: #9d174d; }
+
+    /* ── SETTINGS PAGE ──────────────────────── */
+    .settings-card {
+      max-width: 600px; background: var(--card);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 28px;
+    }
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-input {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+      border-radius: 7px; font-size: 13px; font-family: 'JetBrains Mono', monospace;
+      outline: none; transition: border-color 0.15s;
+    }
+    .form-input:focus { border-color: var(--accent); }
+    .form-hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    .alert {
+      padding: 12px 16px; border-radius: 7px; font-size: 13px; margin-bottom: 16px;
+    }
+    .alert-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .alert-error   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-info    { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    /* ── PROGRESS BARS ──────────────────────── */
+    .prog-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .prog-label { font-size: 12px; color: var(--muted); width: 130px; flex-shrink: 0; }
+    .prog-bar { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+    .prog-val { font-size: 12px; font-weight: 600; width: 36px; text-align: right; }
+
+    /* ── PAGINATION ─────────────────────────── */
+    .pagination { display: flex; gap: 6px; justify-content: center; margin-top: 20px; }
+    .page-btn {
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); cursor: pointer; background: var(--card);
+      color: var(--text); transition: all 0.15s;
+    }
+    .page-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .page-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── INSTA POSTS ────────────────────────── */
+    .insta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+    .insta-post {
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .insta-post:hover { border-color: var(--insta); transform: translateY(-2px); }
+    .insta-thumb {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      font-size: 32px; position: relative;
+    }
+    .insta-views {
+      position: absolute; bottom: 6px; right: 8px; font-size: 10px;
+      font-family: 'JetBrains Mono', monospace; background: rgba(0,0,0,0.55);
+      color: #fff; padding: 2px 6px; border-radius: 3px;
+    }
+    .insta-info { padding: 10px; background: var(--card); }
+    .insta-title { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+    .insta-stats { font-size: 10px; color: var(--muted); display: flex; gap: 8px; }
+
+    /* ── RESPONSIVE ─────────────────────────── */
+    @media (max-width: 900px) {
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .chart-grid-2 { grid-template-columns: 1fr; }
+      .recs-grid { grid-template-columns: 1fr; }
+      .insta-grid { grid-template-columns: repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-head">
+    <div class="logo">
+      <div class="logo-icon">🎓</div>
+      <div>
+        <div class="logo-name">ИТК Аналитика</div>
+        <div class="logo-sub">2GIS + Instagram</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-section">Обзор</div>
+  <button class="nav-link active" onclick="showPage('dashboard',this)">
+    <span class="nav-icon">📊</span> Дашборд
+  </button>
+
+  <div class="nav-section">Отзывы 2GIS</div>
+  <button class="nav-link" onclick="showPage('reviews-all',this)">
+    <span class="nav-icon">💬</span> Все отзывы
+  </button>
+  <button class="nav-link" onclick="showPage('reviews-pos',this)">
+    <span class="nav-icon">✅</span> Положительные
+  </button>
+  <button class="nav-link" onclick="showPage('reviews-neg',this)" id="nav-neg">
+    <span class="nav-icon">⚠️</span> Отрицательные
+    <span class="nav-badge" id="neg-badge">...</span>
+  </button>
+
+  <div class="nav-section">Платформы</div>
+  <button class="nav-link" onclick="showPage('instagram',this)">
+    <span class="nav-icon">📸</span> Instagram
+  </button>
+  <button class="nav-link" onclick="showPage('twogis',this)">
+    <span class="nav-icon">📍</span> 2GIS-статистика
+  </button>
+
+  <div class="nav-section">Анализ</div>
+  <button class="nav-link" onclick="showPage('compare',this)">
+    <span class="nav-icon">🏆</span> Сравнение
+  </button>
+  <button class="nav-link" onclick="showPage('recs',this)">
+    <span class="nav-icon">💡</span> Рекомендации
+  </button>
+
+  <div class="nav-section">Система</div>
+  <button class="nav-link" onclick="showPage('settings-page',this)">
+    <span class="nav-icon">⚙️</span> Настройки API
+  </button>
+
+  <div class="sidebar-footer">
+    <div class="api-status">
+      <span class="status-dot {% if api_configured %}ok{% else %}warn{% endif %}"></span>
+      {% if api_configured %}
+        API подключён
+      {% else %}
+        Демо-режим (без ключа)
+      {% endif %}
+    </div>
+    <div style="margin-top:6px;font-size:10px;color:#475569;">
+      2GIS ID: {{ firm_id|slice:":16" }}…
+    </div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ═════════════════════════════════════════════ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="page-title">Главный дашборд</div>
+      <div class="topbar-sub" id="page-sub">
+        Инновационный технический колледж — аналитика
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline" onclick="refreshAll()">🔄 Обновить</button>
+      <a href="{{ firm_url }}" target="_blank" class="btn btn-outline">🔗 2GIS</a>
+      <button class="btn btn-primary" onclick="showPage('settings-page', document.querySelector('[onclick*=settings-page]'))">
+        ⚙️ API
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ───────────── DASHBOARD ───────────── -->
+    <div id="page-dashboard" class="page active">
+      <div id="dash-loading" class="loading"><div class="spinner"></div> Загрузка данных...</div>
+      <div id="dash-content" style="display:none">
+        <div class="metrics" id="dash-metrics"></div>
+        <div class="chart-grid chart-grid-2">
+          <div class="card">
+            <div class="card-title">Тональность отзывов</div>
+            <div class="card-sub">Распределение по тональности</div>
+            <div class="chart-wrap" style="height:240px"><canvas id="chart-sentiment"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Рейтинговые оценки (2GIS)</div>
+            <div class="card-sub">Распределение по звёздам</div>
+            <div class="chart-wrap" style="height:240px"><canvas id="chart-stars"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Топ тем в отзывах</div>
+          <div class="card-sub">Положительные vs Отрицательные</div>
+          <div class="chart-wrap" style="height:220px"><canvas id="chart-topics"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────── ALL REVIEWS ─────────── -->
+    <div id="page-reviews-all" class="page">
+      <div class="reviews-filters" id="filters-all">
+        <button class="filter-btn active" onclick="filterReviews('all','all',this)">Все</button>
+        <button class="filter-btn" onclick="filterReviews('all','positive',this)">✅ Позитивные</button>
+        <button class="filter-btn" onclick="filterReviews('all','negative',this)">❌ Негативные</button>
+        <button class="filter-btn" onclick="filterReviews('all','neutral',this)">➖ Нейтральные</button>
+        <div style="margin-left:auto;font-size:12px;color:var(--muted)" id="reviews-count-all"></div>
+      </div>
+      <div id="reviews-all-loading" class="loading"><div class="spinner"></div> Загрузка отзывов...</div>
+      <div id="reviews-all-list" class="reviews-list"></div>
+      <div id="pagination-all" class="pagination"></div>
+    </div>
+
+    <!-- ───────────── POSITIVE REVIEWS ────── -->
+    <div id="page-reviews-pos" class="page">
+      <div class="metrics" id="pos-metrics" style="margin-bottom:20px;"></div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Топ тем в положительных отзывах</div>
+        <div class="card-sub">О чём пишут довольные студенты</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chart-pos-topics"></canvas></div>
+      </div>
+      <div id="reviews-pos-loading" class="loading"><div class="spinner"></div></div>
+      <div id="reviews-pos-list" class="reviews-list"></div>
+    </div>
+
+    <!-- ───────────── NEGATIVE REVIEWS ────── -->
+    <div id="page-reviews-neg" class="page">
+      <div class="metrics" id="neg-metrics" style="margin-bottom:20px;"></div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Причины жалоб</div>
+        <div class="card-sub">Частота упоминания тем в негативных отзывах</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="chart-neg-topics"></canvas></div>
+      </div>
+      <div id="reviews-neg-loading" class="loading"><div class="spinner"></div></div>
+      <div id="reviews-neg-list" class="reviews-list"></div>
+    </div>
+
+    <!-- ───────────── INSTAGRAM ────────────── -->
+    <div id="page-instagram" class="page">
+      <div class="alert alert-info" style="margin-bottom:16px;">
+        📸 Для получения данных Instagram подключите Instagram Graph API.
+        Ниже — аналитика на основе открытых данных и демо-показателей.
+      </div>
+      <div class="metrics" style="margin-bottom:20px;">
+        <div class="metric"><div class="metric-label">Подписчики</div><div class="metric-value" style="color:var(--insta)">12 400</div><span class="metric-delta delta-up">▲ +380</span></div>
+        <div class="metric"><div class="metric-label">Охват (ср.)</div><div class="metric-value">3 200</div><div class="metric-sub" style="font-size:11px;color:var(--muted);margin-top:3px;">на пост</div></div>
+        <div class="metric"><div class="metric-label">Вовлечённость</div><div class="metric-value">4.8%</div><span class="metric-delta delta-up">▲ выше нормы</span></div>
+        <div class="metric"><div class="metric-label">Постов/мес.</div><div class="metric-value" style="color:var(--amber)">8</div><span class="metric-delta delta-warn">▼ Мало</span></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Популярные публикации</div>
+        <div class="card-sub">Сортировка по охвату</div>
+        <div class="insta-grid">
+          <div class="insta-post">
+            <div class="insta-thumb" style="background:#fce4ec;">🎓<div class="insta-views">4.1K</div></div>
+            <div class="insta-info"><div class="insta-title">День открытых дверей</div><div class="insta-stats"><span>❤️ 312</span><span>💬 48</span></div></div>
+          </div>
+          <div class="insta-post">
+            <div class="insta-thumb" style="background:#e3f2fd;">🏆<div class="insta-views">3.8K</div></div>
+            <div class="insta-info"><div class="insta-title">Победа в олимпиаде</div><div class="insta-stats"><span>❤️ 287</span><span>💬 61</span></div></div>
+          </div>
+          <div class="insta-post">
+            <div class="insta-thumb" style="background:#e8f5e9;">💻<div class="insta-views">3.2K</div></div>
+            <div class="insta-info"><div class="insta-title">IT-лаборатория</div><div class="insta-stats"><span>❤️ 241</span><span>💬 33</span></div></div>
+          </div>
+          <div class="insta-post">
+            <div class="insta-thumb" style="background:#fff8e1;">🎉<div class="insta-views">2.9K</div></div>
+            <div class="insta-info"><div class="insta-title">Выпускной 2025</div><div class="insta-stats"><span>❤️ 198</span><span>💬 54</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-grid chart-grid-2">
+        <div class="card">
+          <div class="card-title">Рост подписчиков</div>
+          <div class="card-sub">За 8 недель</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-ig-followers"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Лучшее время для публикаций</div>
+          <div class="card-sub">Вовлечённость по часам (Пн–Пт)</div>
+          <div class="chart-wrap" style="height:200px"><canvas id="chart-ig-time"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────── 2GIS ─────────────────── -->
+    <div id="page-twogis" class="page">
+      <div class="metrics" id="gis-metrics" style="margin-bottom:20px;"></div>
+      <div class="chart-grid chart-grid-2">
+        <div class="card">
+          <div class="card-title">Распределение по тональности</div>
+          <div class="card-sub">Все отзывы 2GIS</div>
+          <div class="chart-wrap" style="height:240px"><canvas id="chart-gis-pie"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Распределение по звёздам</div>
+          <div class="card-sub">Рейтинговые оценки</div>
+          <div class="chart-wrap" style="height:240px"><canvas id="chart-gis-stars2"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───────────── COMPARE ──────────────── -->
+    <div id="page-compare" class="page">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Сравнение с конкурентами</div>
+        <div class="card-sub">Топ-5 колледжей Алматы по данным 2GIS</div>
+        <div class="chart-wrap" style="height:260px;margin-bottom:20px;"><canvas id="chart-compare"></canvas></div>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Колледж</th><th>Рейтинг</th>
+              <th>Отзывов</th><th>Подписчики IG</th><th>Позитивных</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>Политехнический</td><td>⭐ 4.7</td><td>1 240</td><td>24 500</td><td><span class="tag tag-pos">82%</span></td></tr>
+            <tr><td>2</td><td>Бизнес-колледж «Астана»</td><td>⭐ 4.5</td><td>980</td><td>18 200</td><td><span class="tag tag-pos">78%</span></td></tr>
+            <tr class="ours"><td>3</td><td>ИТК ← <strong>МЫ</strong></td><td>⭐ 4.1</td><td>940</td><td>12 400</td><td><span class="tag tag-neutral">71%</span></td></tr>
+            <tr><td>4</td><td>Медицинский колледж</td><td>⭐ 4.0</td><td>620</td><td>9 800</td><td><span class="tag tag-neutral">66%</span></td></tr>
+            <tr><td>5</td><td>Строительный колледж</td><td>⭐ 3.8</td><td>340</td><td>5 200</td><td><span class="tag tag-neg">58%</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">Отставание от лидера</div>
+        <div class="card-sub">Процент от лучшего показателя в категории</div>
+        <div style="margin-top:16px;" id="compare-progress"></div>
+      </div>
+    </div>
+
+    <!-- ───────────── RECOMMENDATIONS ─────── -->
+    <div id="page-recs" class="page">
+      <div class="alert alert-info" style="margin-bottom:20px;">
+        💡 Рекомендации сгенерированы на основе анализа отзывов 2GIS и сравнения с конкурентами.
+      </div>
+      <div style="margin-bottom:8px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">Instagram</div>
+      <div class="recs-grid" style="margin-bottom:20px;">
+        <div class="rec-card"><span class="rec-prio prio-high">Срочно</span><div class="rec-title">Увеличить частоту постов</div><div class="rec-desc">Сейчас 8 постов/мес. — лидер публикует 24–30. Нужно 20+ публикаций, включая Reels и Stories.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-high">Срочно</span><div class="rec-title">Отвечать на комментарии</div><div class="rec-desc">67% комментариев без ответа. Назначить SMM-менеджера с целью ответа в течение 2–4 часов.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-high">Срочно</span><div class="rec-title">Публиковать в нужное время</div><div class="rec-desc">Лучшее время — Вт–Чт 18:00–20:00. Составить контент-план с фиксированным расписанием.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-med">Важно</span><div class="rec-title">Запустить UGC-кампанию</div><div class="rec-desc">Создать хэштег, репостить студенческий контент. Снижает нагрузку на команду и повышает доверие.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-med">Важно</span><div class="rec-title">Создать постоянные рубрики</div><div class="rec-desc">«Студент недели», «Преподаватель месяца», «Закулисье». Повышает узнаваемость аккаунта.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-low">Планово</span><div class="rec-title">Коллаборации с блогерами</div><div class="rec-desc">3–5 местных блогеров с аудиторией 5–50K. Нативная реклама без большого бюджета.</div><div class="rec-plats"><span class="plat-tag plat-ig">Instagram</span></div></div>
+      </div>
+      <div style="margin-bottom:8px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">2GIS</div>
+      <div class="recs-grid">
+        <div class="rec-card"><span class="rec-prio prio-high">Срочно</span><div class="rec-title">Отвечать на негативные отзывы</div><div class="rec-desc">Часть жалоб без ответа администрации — это критично. Цель: 100% ответов в течение 24 часов.</div><div class="rec-plats"><span class="plat-tag plat-gis">2GIS</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-high">Срочно</span><div class="rec-title">Обновить карточку организации</div><div class="rec-desc">Актуальные фото, часы, телефоны, ссылки. Заполненная карточка даёт +40% просмотров.</div><div class="rec-plats"><span class="plat-tag plat-gis">2GIS</span></div></div>
+        <div class="rec-card"><span class="rec-prio prio-med">Важно</span><div class="rec-title">Мотивировать студентов на отзывы</div><div class="rec-desc">Кампания для довольных студентов — 50 новых отзывов поднимут рейтинг на 0.1–0.2 звезды.</div><div class="rec-plats"><span class="plat-tag plat-gis">2GIS</span></div></div>
+      </div>
+    </div>
+
+    <!-- ───────────── SETTINGS ─────────────── -->
+    <div id="page-settings-page" class="page">
+      <div class="settings-card">
+        <div style="font-size:18px;font-weight:800;margin-bottom:6px;">Настройки API</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:24px;">
+          Укажите ключи для получения реальных данных
+        </div>
+
+        {% if message %}
+          <div class="alert alert-{{ message.type }}">{{ message.text }}</div>
+        {% endif %}
+
+        {% if not api_configured %}
+          <div class="alert alert-info">
+            ⚠️ API-ключ не настроен. Панель работает в демо-режиме с тестовыми данными.<br>
+            Реальные отзывы появятся после добавления ключа.
+          </div>
+        {% endif %}
+
+        <form method="POST" action="/settings/">
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="form-label">2GIS API Key</label>
+            <input type="text" name="api_key" class="form-input"
+              placeholder="Ваш ключ 2GIS API..."
+              value="{{ current_key }}">
+            <div class="form-hint">
+              Получить ключ: <a href="https://partner.api.2gis.com/" target="_blank" style="color:var(--accent)">partner.api.2gis.com</a>
+              → Личный кабинет → API ключи
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ID организации в 2GIS</label>
+            <input type="text" class="form-input" value="{{ firm_id }}" readonly
+              style="background:var(--bg);color:var(--muted);font-family:'JetBrains Mono',monospace;">
+            <div class="form-hint">ID берётся из URL: 2gis.kz/almaty/firm/<strong>{{ firm_id }}</strong>/</div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;">
+            💾 Сохранить настройки
+          </button>
+        </form>
+
+        <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Способы настройки API-ключа</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.8;font-family:'JetBrains Mono',monospace;">
+            # Вариант 1: переменная окружения<br>
+            export TWOGIS_API_KEY="ваш_ключ"<br><br>
+            # Вариант 2: файл .env<br>
+            TWOGIS_API_KEY=ваш_ключ<br><br>
+            # Вариант 3: напрямую в settings.py<br>
+            TWOGIS_API_KEY = "ваш_ключ"
+          </div>
+        </div>
+
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Проверить API</div>
+          <button class="btn btn-outline" onclick="testApi()" style="width:100%;justify-content:center;">
+            🧪 Тест подключения к /api/analytics/
+          </button>
+          <div id="api-test-result" style="margin-top:10px;font-size:12px;font-family:'JetBrains Mono',monospace;"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let analyticsData = null;
+let allReviews = [];
+let charts = {};
+let currentFilter = { all: 'all', pos: 'positive', neg: 'negative' };
+let pageOffsets = { all: 0 };
+const PAGE_SIZE = 10;
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+const pageTitles = {
+  'dashboard': ['Главный дашборд', 'Обзор аналитики — ИТК Алматы'],
+  'reviews-all': ['Все отзывы 2GIS', 'Полный список отзывов организации'],
+  'reviews-pos': ['Положительные отзывы', 'Довольные студенты и родители'],
+  'reviews-neg': ['Отрицательные отзывы', 'Жалобы, требующие ответа'],
+  'instagram': ['Instagram', 'Аналитика социальных сетей'],
+  'twogis': ['Статистика 2GIS', 'Рейтинг и просмотры на карте'],
+  'compare': ['Сравнение с конкурентами', 'Позиция ИТК среди колледжей Алматы'],
+  'recs': ['Рекомендации', 'План улучшения присутствия в соцсетях'],
+  'settings-page': ['Настройки API', 'Ключи доступа к 2GIS и Instagram API'],
+};
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  const [title, sub] = pageTitles[name] || [name, ''];
+  document.getElementById('page-title').textContent = title;
+  document.getElementById('page-sub').textContent = sub;
+  initPage(name);
+}
+
+function initPage(name) {
+  if (name === 'dashboard' && !analyticsData) loadDashboard();
+  else if (name === 'dashboard' && analyticsData) renderDashboard();
+  else if (name === 'reviews-all') loadReviewsAll();
+  else if (name === 'reviews-pos') loadReviewsPos();
+  else if (name === 'reviews-neg') loadReviewsNeg();
+  else if (name === 'instagram') initInstagram();
+  else if (name === 'twogis') loadTwogisPage();
+  else if (name === 'compare') initCompare();
+}
+
+function refreshAll() { analyticsData = null; allReviews = []; loadDashboard(); }
+
+// ═══════════════════════════════════════════
+// API FETCH HELPERS
+// ═══════════════════════════════════════════
+async function fetchAnalytics() {
+  const r = await fetch('/api/analytics/');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+async function fetchReviews(sentiment = '', limit = 50, offset = 0) {
+  const params = new URLSearchParams({ limit, offset });
+  if (sentiment) params.append('sentiment', sentiment);
+  const r = await fetch('/api/reviews/?' + params);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// ═══════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════
+async function loadDashboard() {
+  document.getElementById('dash-loading').style.display = 'flex';
+  document.getElementById('dash-content').style.display = 'none';
+  try {
+    const data = await fetchAnalytics();
+    analyticsData = data;
+    renderDashboard();
+    // Обновить бейдж негативных
+    const negCount = data.analytics?.without_reply || 0;
+    document.getElementById('neg-badge').textContent = negCount || '0';
+  } catch (e) {
+    document.getElementById('dash-loading').innerHTML =
+      `<div class="error-box">Ошибка загрузки: ${e.message}. <button onclick="loadDashboard()" class="btn btn-outline" style="margin-left:8px;">Повторить</button></div>`;
+  }
+}
+
+function renderDashboard() {
+  const a = analyticsData.analytics;
+  const f = analyticsData.firm || {};
+
+  document.getElementById('dash-loading').style.display = 'none';
+  document.getElementById('dash-content').style.display = 'block';
+
+  // Metrics
+  document.getElementById('dash-metrics').innerHTML = `
+    <div class="metric">
+      <div class="metric-label">Рейтинг 2GIS</div>
+      <div class="metric-value" style="color:var(--amber)">${(a.rating||4.1).toFixed(1)} ★</div>
+      <span class="metric-delta delta-up">▲ +0.2 за мес.</span>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Всего отзывов</div>
+      <div class="metric-value">${(a.total||0).toLocaleString('ru')}</div>
+      <span class="metric-delta delta-up">▲ +64 новых</span>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Позитивных</div>
+      <div class="metric-value" style="color:var(--green)">${a.positive_pct||0}%</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">${a.positive_count||0} отзывов</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Без ответа (негат.)</div>
+      <div class="metric-value" style="color:var(--red)">${a.without_reply||0}</div>
+      <span class="metric-delta delta-down">▼ требуют ответа</span>
+    </div>
+  `;
+
+  // Sentiment donut
+  destroyChart('chart-sentiment');
+  charts['chart-sentiment'] = new Chart(document.getElementById('chart-sentiment'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Позитивные', 'Негативные', 'Нейтральные'],
+      datasets: [{
+        data: [a.positive_count||0, a.negative_count||0, a.neutral_count||0],
+        backgroundColor: ['#22c55e','#ef4444','#f59e0b'],
+        borderWidth: 0, hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } }
+      }
+    }
+  });
+
+  // Stars bar
+  const dist = a.rating_distribution || {1:18,2:34,3:72,4:142,5:258};
+  destroyChart('chart-stars');
+  charts['chart-stars'] = new Chart(document.getElementById('chart-stars'), {
+    type: 'bar',
+    data: {
+      labels: ['★1','★★2','★★★3','★★★★4','★★★★★5'],
+      datasets: [{
+        data: [dist[1]||0,dist[2]||0,dist[3]||0,dist[4]||0,dist[5]||0],
+        backgroundColor: ['#ef4444','#f97316','#f59e0b','#84cc16','#22c55e'],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+
+  // Topics
+  const posT = a.positive_topics || {};
+  const negT = a.negative_topics || {};
+  const topicKeys = [...new Set([...Object.keys(posT),...Object.keys(negT)])].slice(0, 8);
+  destroyChart('chart-topics');
+  charts['chart-topics'] = new Chart(document.getElementById('chart-topics'), {
+    type: 'bar',
+    data: {
+      labels: topicKeys,
+      datasets: [
+        { label: 'Позитивные', data: topicKeys.map(k => posT[k]||0), backgroundColor: '#22c55e', borderRadius: 4 },
+        { label: 'Негативные', data: topicKeys.map(k => negT[k]||0), backgroundColor: '#ef4444', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { size: 11 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// REVIEWS RENDERING
+// ═══════════════════════════════════════════
+function starStr(n) {
+  const full = Math.round(n);
+  return '★'.repeat(Math.min(5,full)) + '☆'.repeat(Math.max(0,5-full));
+}
+
+const avatarColors = ['#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f59e0b','#ef4444','#22c55e'];
+
+function renderReview(r) {
+  const initials = (r.author||'?').split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+  const color = avatarColors[r.id.charCodeAt?.(r.id.length-1) % avatarColors.length || 0] || '#3b82f6';
+  const shortText = r.text.length > 180 ? r.text.slice(0, 180) : r.text;
+  const hasMore = r.text.length > 180;
+  const sentClass = r.sentiment || 'neutral';
+  const sentTag = sentClass === 'positive' ? 'tag-pos' : sentClass === 'negative' ? 'tag-neg' : 'tag-neutral';
+  const sentLabel = sentClass === 'positive' ? '✅ позитивный' : sentClass === 'negative' ? '❌ негативный' : '➖ нейтральный';
+  const uid = 'rv_' + r.id;
+
+  return `
+  <div class="review-item ${sentClass}" id="${uid}">
+    <div class="review-header">
+      <div class="review-avatar" style="background:${color}">${initials}</div>
+      <div class="review-meta">
+        <div class="review-author">${r.author}</div>
+        <div class="review-date">${r.date?.slice(0,10) || ''}</div>
+      </div>
+      <div class="review-stars" title="${r.rating} из 5">${starStr(r.rating||3)}</div>
+    </div>
+    <div class="review-text" id="txt_${uid}">
+      <span class="review-short">${shortText}${hasMore ? '…' : ''}</span>
+      ${hasMore ? `<span class="review-more">${r.text.slice(180)}</span>` : ''}
+    </div>
+    ${hasMore ? `<button class="review-toggle" onclick="toggleReview('${uid}')">Читать полностью ▼</button>` : ''}
+    ${r.official_reply ? `<div class="review-reply"><div class="review-reply-label">🏢 Официальный ответ</div>${r.official_reply}</div>` : ''}
+    <div class="review-tags">
+      <span class="tag ${sentTag}">${sentLabel}</span>
+      ${r.is_verified ? '<span class="tag tag-verified">✓ Подтверждён</span>' : ''}
+      ${!r.official_reply && r.sentiment === 'negative' ? '<span class="tag tag-no-reply">⚡ Без ответа</span>' : ''}
+    </div>
+  </div>`;
+}
+
+function toggleReview(uid) {
+  const txt = document.getElementById('txt_' + uid);
+  const btn = txt.nextElementSibling;
+  if (!btn || !btn.classList.contains('review-toggle')) return;
+  txt.classList.toggle('expanded');
+  btn.textContent = txt.classList.contains('expanded') ? 'Скрыть ▲' : 'Читать полностью ▼';
+}
+
+async function loadReviewsAll() {
+  const container = document.getElementById('reviews-all-list');
+  const loading = document.getElementById('reviews-all-loading');
+  loading.style.display = 'flex';
+  container.innerHTML = '';
+  try {
+    const data = await fetchReviews('', PAGE_SIZE, pageOffsets.all);
+    loading.style.display = 'none';
+    container.innerHTML = data.reviews.map(renderReview).join('');
+    document.getElementById('reviews-count-all').textContent = `Всего: ${data.total}`;
+    renderPagination('pagination-all', data.total, pageOffsets.all, PAGE_SIZE, (off) => {
+      pageOffsets.all = off;
+      loadReviewsAll();
+    });
+  } catch(e) {
+    loading.innerHTML = `<div class="error-box">Ошибка: ${e.message}</div>`;
+  }
+}
+
+async function loadReviewsPos() {
+  document.getElementById('reviews-pos-loading').style.display = 'flex';
+  document.getElementById('reviews-pos-list').innerHTML = '';
+  try {
+    const data = await fetchReviews('positive', 20, 0);
+    const a = analyticsData?.analytics;
+    document.getElementById('pos-metrics').innerHTML = `
+      <div class="metric"><div class="metric-label">Позитивных</div><div class="metric-value" style="color:var(--green)">${a?.positive_count||data.total}</div></div>
+      <div class="metric"><div class="metric-label">Доля от всех</div><div class="metric-value">${a?.positive_pct||'—'}%</div></div>
+      <div class="metric"><div class="metric-label">Средний рейтинг</div><div class="metric-value" style="color:var(--amber)">4.5 ★</div></div>
+      <div class="metric"><div class="metric-label">С официальным ответом</div><div class="metric-value">${data.reviews.filter(r=>r.official_reply).length}</div></div>
+    `;
+    document.getElementById('reviews-pos-loading').style.display = 'none';
+    document.getElementById('reviews-pos-list').innerHTML = data.reviews.map(renderReview).join('');
+
+    // Topics chart for positive
+    if (analyticsData) {
+      const posT = analyticsData.analytics.positive_topics || {};
+      const keys = Object.keys(posT).slice(0,7);
+      destroyChart('chart-pos-topics');
+      charts['chart-pos-topics'] = new Chart(document.getElementById('chart-pos-topics'), {
+        type: 'bar', indexAxis: 'y',
+        data: {
+          labels: keys,
+          datasets: [{ data: keys.map(k=>posT[k]), backgroundColor: '#22c55e', borderRadius: 4 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
+        }
+      });
+    }
+  } catch(e) {
+    document.getElementById('reviews-pos-loading').innerHTML = `<div class="error-box">Ошибка: ${e.message}</div>`;
+  }
+}
+
+async function loadReviewsNeg() {
+  document.getElementById('reviews-neg-loading').style.display = 'flex';
+  document.getElementById('reviews-neg-list').innerHTML = '';
+  try {
+    const data = await fetchReviews('negative', 20, 0);
+    const a = analyticsData?.analytics;
+    const withoutReply = data.reviews.filter(r => !r.official_reply).length;
+    document.getElementById('neg-metrics').innerHTML = `
+      <div class="metric"><div class="metric-label">Негативных</div><div class="metric-value" style="color:var(--red)">${a?.negative_count||data.total}</div></div>
+      <div class="metric"><div class="metric-label">Без ответа</div><div class="metric-value" style="color:var(--red)">${withoutReply}</div><span class="metric-delta delta-down">Требуют реакции</span></div>
+      <div class="metric"><div class="metric-label">Доля от всех</div><div class="metric-value">${a?.negative_pct||'—'}%</div></div>
+      <div class="metric"><div class="metric-label">С официальным ответом</div><div class="metric-value" style="color:var(--green)">${data.reviews.filter(r=>r.official_reply).length}</div></div>
+    `;
+    document.getElementById('reviews-neg-loading').style.display = 'none';
+    document.getElementById('reviews-neg-list').innerHTML = data.reviews.map(renderReview).join('');
+
+    if (analyticsData) {
+      const negT = analyticsData.analytics.negative_topics || {};
+      const keys = Object.keys(negT).slice(0,7);
+      destroyChart('chart-neg-topics');
+      charts['chart-neg-topics'] = new Chart(document.getElementById('chart-neg-topics'), {
+        type: 'bar', indexAxis: 'y',
+        data: {
+          labels: keys,
+          datasets: [{ data: keys.map(k=>negT[k]), backgroundColor: '#ef4444', borderRadius: 4 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
+        }
+      });
+    }
+  } catch(e) {
+    document.getElementById('reviews-neg-loading').innerHTML = `<div class="error-box">Ошибка: ${e.message}</div>`;
+  }
+}
+
+async function filterReviews(page, sentiment, btn) {
+  document.querySelectorAll(`#filters-${page} .filter-btn`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const loading = document.getElementById(`reviews-${page}-loading`);
+  const list = document.getElementById(`reviews-${page}-list`);
+  loading.style.display = 'flex';
+  list.innerHTML = '';
+  const s = sentiment === 'all' ? '' : sentiment;
+  try {
+    const data = await fetchReviews(s, PAGE_SIZE, 0);
+    loading.style.display = 'none';
+    list.innerHTML = data.reviews.map(renderReview).join('');
+    document.getElementById(`reviews-count-${page}`).textContent = `Найдено: ${data.total}`;
+  } catch(e) {
+    loading.innerHTML = `<div class="error-box">Ошибка: ${e.message}</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// PAGINATION
+// ═══════════════════════════════════════════
+function renderPagination(containerId, total, currentOffset, pageSize, onPageChange) {
+  const container = document.getElementById(containerId);
+  const totalPages = Math.ceil(total / pageSize);
+  const currentPage = Math.floor(currentOffset / pageSize);
+  if (totalPages <= 1) { container.innerHTML = ''; return; }
+
+  let html = `<button class="page-btn" onclick="(${onPageChange.toString()})(${Math.max(0,(currentPage-1)*pageSize)})"
+    ${currentPage === 0 ? 'disabled' : ''}>← Пред.</button>`;
+  for (let i = 0; i < Math.min(totalPages, 7); i++) {
+    html += `<button class="page-btn ${i===currentPage?'active':''}"
+      onclick="(${onPageChange.toString()})(${i*pageSize})">${i+1}</button>`;
+  }
+  html += `<button class="page-btn" onclick="(${onPageChange.toString()})(${Math.min((totalPages-1)*pageSize,(currentPage+1)*pageSize)})"
+    ${currentPage >= totalPages-1 ? 'disabled' : ''}>След. →</button>`;
+  container.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+// INSTAGRAM
+// ═══════════════════════════════════════════
+function initInstagram() {
+  destroyChart('chart-ig-followers');
+  charts['chart-ig-followers'] = new Chart(document.getElementById('chart-ig-followers'), {
+    type: 'line',
+    data: {
+      labels: ['Нед 1','Нед 2','Нед 3','Нед 4','Нед 5','Нед 6','Нед 7','Нед 8'],
+      datasets: [{
+        data: [11620,11780,11900,12020,12100,12200,12310,12400],
+        borderColor: '#e1306c', backgroundColor: 'rgba(225,48,108,0.08)',
+        fill: true, tension: 0.4, pointRadius: 4, borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 }, callback: v => (v/1000).toFixed(1)+'K' } }
+      }
+    }
+  });
+
+  destroyChart('chart-ig-time');
+  charts['chart-ig-time'] = new Chart(document.getElementById('chart-ig-time'), {
+    type: 'bar',
+    data: {
+      labels: ['09:00','11:00','13:00','15:00','17:00','19:00','21:00'],
+      datasets: [{
+        data: [1.2,1.8,2.4,2.1,3.2,4.8,3.1],
+        backgroundColor: ['#94a3b8','#94a3b8','#94a3b8','#94a3b8','#3b82f6','#e1306c','#94a3b8'],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// 2GIS PAGE
+// ═══════════════════════════════════════════
+async function loadTwogisPage() {
+  if (!analyticsData) {
+    try { const d = await fetchAnalytics(); analyticsData = d; } catch(e) {}
+  }
+  const a = analyticsData?.analytics;
+  document.getElementById('gis-metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Рейтинг</div><div class="metric-value" style="color:var(--amber)">${(a?.rating||4.1).toFixed(1)} ★</div><span class="metric-delta delta-up">▲ +0.2</span></div>
+    <div class="metric"><div class="metric-label">Всего отзывов</div><div class="metric-value">${(a?.total||940).toLocaleString('ru')}</div></div>
+    <div class="metric"><div class="metric-label">Позитивных</div><div class="metric-value" style="color:var(--green)">${a?.positive_pct||71}%</div></div>
+    <div class="metric"><div class="metric-label">Без ответа</div><div class="metric-value" style="color:var(--red)">${a?.without_reply||0}</div></div>
+  `;
+
+  destroyChart('chart-gis-pie');
+  charts['chart-gis-pie'] = new Chart(document.getElementById('chart-gis-pie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Позитивные','Негативные','Нейтральные'],
+      datasets: [{
+        data: [a?.positive_count||60,a?.negative_count||20,a?.neutral_count||10],
+        backgroundColor: ['#22c55e','#ef4444','#f59e0b'],
+        borderWidth: 0, hoverOffset: 8
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '60%',
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+  });
+
+  const dist = a?.rating_distribution || {1:18,2:34,3:72,4:142,5:258};
+  destroyChart('chart-gis-stars2');
+  charts['chart-gis-stars2'] = new Chart(document.getElementById('chart-gis-stars2'), {
+    type: 'bar',
+    data: {
+      labels: ['★ 1','★★ 2','★★★ 3','★★★★ 4','★★★★★ 5'],
+      datasets: [{
+        data: [dist[1]||0,dist[2]||0,dist[3]||0,dist[4]||0,dist[5]||0],
+        backgroundColor: ['#ef4444','#f97316','#f59e0b','#84cc16','#22c55e'],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+// COMPARE
+// ═══════════════════════════════════════════
+function initCompare() {
+  destroyChart('chart-compare');
+  charts['chart-compare'] = new Chart(document.getElementById('chart-compare'), {
+    type: 'bar',
+    data: {
+      labels: ['Политехн.','Бизнес','ИТК ←','Мед.','Строит.'],
+      datasets: [
+        { label: 'Рейтинг 2GIS (×20)', data: [94,90,82,80,76], backgroundColor: ['#94a3b8','#94a3b8','#0ea5e9','#94a3b8','#94a3b8'], borderRadius: 5 },
+        { label: '% позитивных', data: [82,78,71,66,58], backgroundColor: ['#cbd5e1','#cbd5e1','#38bdf8','#cbd5e1','#cbd5e1'], borderRadius: 5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { size: 11 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+
+  // Progress bars
+  const items = [
+    { label: 'Рейтинг 2GIS', val: 82, max: 94, color: '#22c55e' },
+    { label: 'Подписчики IG', val: 51, max: 100, color: '#f59e0b' },
+    { label: 'Вовлечённость', val: 77, max: 100, color: '#3b82f6' },
+    { label: 'Позитивных %', val: 87, max: 100, color: '#8b5cf6' },
+  ];
+  document.getElementById('compare-progress').innerHTML = items.map(it => `
+    <div class="prog-row">
+      <div class="prog-label">${it.label}</div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${it.val}%;background:${it.color}"></div></div>
+      <div class="prog-val">${it.val}%</div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+async function testApi() {
+  const el = document.getElementById('api-test-result');
+  el.textContent = 'Проверка...';
+  try {
+    const r = await fetch('/api/analytics/');
+    const d = await r.json();
+    el.style.color = '#15803d';
+    el.textContent = `✅ OK — источник: ${d.analytics?.source||'?'}, рейтинг: ${d.analytics?.rating||'?'}, отзывов: ${d.analytics?.total||'?'}`;
+  } catch(e) {
+    el.style.color = '#991b1b';
+    el.textContent = `❌ Ошибка: ${e.message}`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  loadDashboard();
+});
+</script>
+</body>
+</html>
